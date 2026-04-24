@@ -1,13 +1,16 @@
 import { useState } from "react";
+import "./App.css";
 
 type Message = {
   sender: "user" | "bot";
   text: string;
+  time: string;
 };
 
 function App() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
+  const [showIntro, setShowIntro] = useState(true);
 
   const quickQuestions = [
     "Mikor van nyitva a terem?",
@@ -18,157 +21,116 @@ function App() {
     "Milyen fizetési módok vannak?"
   ];
 
+  const getCurrentTime = () => {
+    return new Date().toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' });
+  };
+
+  const getTodayDate = () => {
+    const date = new Date();
+    const month = date.toLocaleDateString('en-US', { month: 'long' });
+    const day = date.getDate();
+    let suffix = "th";
+    if (day % 10 === 1 && day !== 11) suffix = "st";
+    else if (day % 10 === 2 && day !== 12) suffix = "nd";
+    else if (day % 10 === 3 && day !== 13) suffix = "rd";
+    return `${month} ${day}${suffix}`;
+  };
+
   async function sendMessage() {
     if (!input.trim()) return;
-
-    const newMessages: Message[] = [...messages, { sender: "user" as "user", text: input }];
+    const currentTime = getCurrentTime();
+    const newMessages: Message[] = [...messages, { sender: "user", text: input, time: currentTime }];
     setMessages(newMessages);
-
-    const res = await fetch("http://127.0.0.1:8000/chat", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ message: input }),
-    });
-
-    const data = await res.json();
-
-    setMessages([
-      ...newMessages,
-      {
-        sender: "bot",
-        text:
-          data.response +
-          (data.confidence !== undefined
-            ? `\n(conf: ${data.confidence.toFixed(2)})`
-            : ""),
-      },
-    ]);
-
     setInput("");
-  }
-
-  function handleQuickQuestion(q: string) {
-    setInput(q);
+    try {
+      const res = await fetch("http://127.0.0.1:8000/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: input }),
+      });
+      const data = await res.json();
+      const botTime = getCurrentTime();
+      setMessages([
+        ...newMessages,
+        {
+          sender: "bot",
+          text: data.response + (data.confidence !== undefined ? `\n(conf: ${data.confidence.toFixed(2)})` : ""),
+          time: botTime
+        },
+      ]);
+    } catch (error) {
+      console.error("Hiba a lekérés során:", error);
+    }
   }
 
   return (
-    <div style={styles.container}>
-      <div style={styles.chatBox}>
+    <div className="container">
+      <div className="chat-box">
         
-        {/* Gyors kérdések */}
-        <div style={styles.quickContainer}>
+        {/* Kezdőképernyő (Intro Screen) */}
+        <div className={`intro-screen ${!showIntro ? "slide-out" : ""}`}>
+          <div className="intro-top">
+            <img src="/logo_big.png" alt="Big Gym Logo" className="intro-logo" />
+            <h1 className="intro-title">GYM Chat Bot</h1>
+          </div>
+          
+          <div className="intro-bottom">
+            <div className="intro-text-wrapper">
+              <p className="intro-text">
+                Gyakran ismételt<br />
+                kérdésekben<br />
+                szívesen segítek
+              </p>
+            </div>
+            
+            <button className="intro-next-button" onClick={() => setShowIntro(false)}>
+              <img src="/next_button.png" alt="Tovább" className="next-icon" />
+            </button>
+          </div>
+        </div>
+
+        {/* --- A CHAT FELÜLET (Fejléc, gombok, üzenetek, input) --- */}
+        <div className="chat-header">
+          <img src="/logo_mini.png" alt="Gym Bot Logo" className="header-logo" />
+          <h1 className="header-title">GYM Chat Bot</h1>
+        </div>
+
+        <div className="quick-container">
           {quickQuestions.map((q, i) => (
-            <button
-              key={i}
-              style={styles.quickButton}
-              onClick={() => handleQuickQuestion(q)}
-            >
+            <button key={i} className="quick-button" onClick={() => setInput(q)}>
               {q}
             </button>
           ))}
         </div>
 
-        {/* Üzenetek */}
-        <div style={styles.messages}>
+        <div className="messages">
+          <div className="date-separator">{getTodayDate()}</div>
           {messages.map((msg, i) => (
-            <div
-              key={i}
-              style={{
-                ...styles.message,
-                alignSelf: msg.sender === "user" ? "flex-end" : "flex-start",
-                background: msg.sender === "user" ? "#ff7a3d" : "#f1f1f1",
-                color: msg.sender === "user" ? "white" : "#333",
-              }}
-            >
-              {msg.text}
+            <div key={i} className={`message ${msg.sender}`}>
+              <span className="message-text">{msg.text}</span>
+              <span className="timestamp">{msg.time}</span>
             </div>
           ))}
         </div>
 
-        {/* Input */}
-        <div style={styles.inputContainer}>
-          <input
-            style={styles.input}
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="Írj valamit..."
-          />
-          <button style={styles.button} onClick={sendMessage}>
-            ➤
-          </button>
+        <div className="input-wrapper">
+          <div className="input-container">
+            <input
+              className="input-field"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && sendMessage()}
+              placeholder="Írj nekünk..."
+            />
+            <button className="send-button" onClick={sendMessage}>
+              <img src="/send_icon.png" alt="Küldés" className="send-icon" />
+            </button>
+          </div>
         </div>
 
       </div>
     </div>
   );
 }
-
-const styles: any = {
-  container: {
-    height: "100vh",
-    display: "flex",
-    justifyContent: "center",
-    alignItems: "center",
-    background: "#f7f3f0",
-  },
-  chatBox: {
-    width: "400px",
-    height: "600px",
-    background: "#ffffff",
-    borderRadius: "25px",
-    display: "flex",
-    flexDirection: "column",
-    overflow: "hidden",
-    boxShadow: "0 10px 30px rgba(0,0,0,0.1)",
-  },
-  quickContainer: {
-    display: "flex",
-    flexWrap: "wrap",
-    gap: "8px",
-    padding: "10px",
-    borderBottom: "1px solid #eee",
-  },
-  quickButton: {
-    background: "#f1f1f1",
-    border: "none",
-    borderRadius: "15px",
-    padding: "6px 10px",
-    cursor: "pointer",
-    fontSize: "12px",
-  },
-  messages: {
-    flex: 1,
-    padding: "15px",
-    display: "flex",
-    flexDirection: "column",
-    gap: "10px",
-    overflowY: "auto",
-  },
-  message: {
-    maxWidth: "70%",
-    padding: "10px 14px",
-    borderRadius: "18px",
-    whiteSpace: "pre-line",
-  },
-  inputContainer: {
-    display: "flex",
-    borderTop: "1px solid #e5e5e5",
-  },
-  input: {
-    flex: 1,
-    padding: "10px",
-    border: "none",
-    outline: "none",
-  },
-  button: {
-    padding: "10px 15px",
-    border: "none",
-    background: "#ff7a3d",
-    color: "white",
-    cursor: "pointer",
-  },
-};
 
 export default App;
