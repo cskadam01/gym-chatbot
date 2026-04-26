@@ -161,8 +161,3 @@ Ha más host/port kell, módosítsd a `src/App.tsx` fetch URL-jét.
   - Növeld az intent példamondatok számát és pontosítsd a válaszokat.
 
 ---
-
-Ha szeretnéd, a következő lépésben tudok írni külön:
-
-- egy **fejlesztői hozzájárulási útmutatót** (CONTRIBUTING),
-- vagy egy **deployment** leírást (Docker + környezeti változók + éles indítás).
